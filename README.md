@@ -26,16 +26,48 @@ This repository holds documentation only. mibuki hosts the server, so there is n
 
 | Tool | What it does |
 | --- | --- |
-| `list_decks` | Lists your decks and their language pairs. On the free plan, it lists only decks created through AI connections. Read-only. |
-| `get_quota` | Shows how many more cards AI connections can create: the total limit, the cards used, the cards left and how many one request may contain. On a plan without a card limit, it says so. Read-only. |
-| `create_deck` | Creates a new deck for one language pair (source language to target language) with 1–200 cards. |
-| `add_items` | Adds 1–200 cards to an existing deck, using a `deck_id` from `list_decks`. |
+| `list_decks` | Lists your decks and their language pairs. |
+| `get_quota` | Shows how many more cards AI connections can create. |
+| `create_deck` | Creates a new deck for one language pair (source language to target language) and adds cards to it. |
+| `add_items` | Adds cards to an existing deck. |
 
 Each card has front text in the source language, back text in the target language, and a pronunciation for each side.
-The tools can't delete or edit decks or cards.
-If a request asks for more cards than you have left, nothing is saved.
+For each tool's inputs, outputs, side effects, errors and limits, see [Tool reference](#tool-reference).
 
 The server also has two prompts: `create_deck_from_words` creates a deck from a list of words or phrases, and `add_words_to_deck` adds them to an existing deck.
+
+## Tool reference
+
+Endpoint: `https://langdict.api.mibuki.dev/mcp` (production, Streamable HTTP, JSON-RPC over POST).
+Authentication: OAuth 2.1 authorization code with PKCE (S256), public client, scope `decks`. Clients register with Dynamic Client Registration (`/oauth/register`). One scope covers all four tools; there is no read-only scope yet.
+
+| Tool | Classification | Input | Output | Side effects |
+| --- | --- | --- | --- | --- |
+| `list_decks` | Read | none | `{decks: [{deck_id, name, source_language, target_language}]}`. No card text or counts. On LangDict Free, only decks created through AI connections. | Does not change decks or cards. Updates internal records (the connection's last-used time and cached Premium status, and on Premium a cached deck index). When no active Premium status is cached, checks it with RevenueCat, which creates a customer record there if none exists. |
+| `get_quota` | Read | none | Free: `{plan: "free", unlimited: false, card_limit, used_cards, remaining_cards, max_cards_per_request: 40}`. Premium: `{plan: "premium", unlimited: true, max_cards_per_request: 200}`. | Does not change decks or cards. Updates internal records (the connection's last-used time and cached Premium status). When no active Premium status is cached, checks it with RevenueCat, which creates a customer record there if none exists. |
+| `create_deck` | Write (not sensitive) | `name` (1–100 chars), `source_language`, `target_language`, `cards` (1–200; 40 on Free), optional `request_id` | `{deck_id, name, cards_added}`, plus `remaining_cards` on Free and `cards_without_pronunciation` when some pronunciations could not be generated | Creates a deck with the cards in the user's account. On Free, uses the card allowance. Card text may be sent to Google's Gemini API to fill in missing pronunciations. |
+| `add_items` | Write (not sensitive) | `deck_id` (from `list_decks`), `cards` (1–200; 40 on Free), optional `request_id` | `{deck_id, cards_added}`, plus `remaining_cards` and `cards_without_pronunciation` as above | Adds the cards to the deck. Same as above. |
+
+Each card is `{front, back, front_pronunciation, back_pronunciation}`. Front and back are 1–500 characters; pronunciations are up to 500 characters. Languages: en, ja, ko, zh, zh-TW, es, fr, de, it, pt, ru, ar, hi, th, vi, id, sv.
+
+No tool is a sensitive write: none takes payments, sends messages, shares or publishes content, or deletes data. The tools cannot edit or delete decks or cards.
+
+Status handling: a write saves all of its cards or none. The result is the confirmation. Send a unique `request_id` with every write. After a timeout, retry with the same `request_id`; if the first attempt was saved, the server returns its result without saving again. If the first attempt had no `request_id`, do not retry automatically, because a retry can save the cards twice. Use a new `request_id` for each different write, because the server returns the earlier result for a reused ID without comparing the input. New cards appear in the app through cloud sync, or, on Free without cloud sync, the next time the app opens.
+
+Errors: a tool error returns `isError: true` with `{error, message}` in the text content.
+
+| `error` | Meaning | What to do |
+| --- | --- | --- |
+| `invalid_input` | The input does not match the schema | Fix the input |
+| `deck_not_found` | The deck does not exist or is not available on this plan | Call `list_decks` and choose a listed deck |
+| `free_card_limit_reached` | The request has more cards than the Free allowance left; nothing was saved (`remaining_cards` included) | Send no more than `remaining_cards`, or upgrade |
+| `too_many_cards` | More than 40 cards in one request on Free; nothing was saved | Split into requests of 40 or fewer |
+| `sync_not_connected` | Premium user has not turned on cloud sync | Turn on cloud sync in the app, then retry |
+| `account_deleted` | The account is being deleted; nothing was saved | None |
+
+A missing, invalid, or expired token returns HTTP 401 with `WWW-Authenticate: Bearer resource_metadata="..."`. Protocol errors use JSON-RPC errors (-32700, -32601, -32602, -32603).
+
+Limits: Free allows up to 40 cards at a time through AI connections (+40 for each referred friend, up to 5, and +40 for the in-app survey) and 40 per request. With cloud sync on, deleting those cards in the app frees up space; without it, every card created counts. Premium has no total limit and allows 200 per request. There is no per-user rate limit or daily limit. Server capacity is limited, so requests can fail with HTTP 429 under heavy load.
 
 ## Connect
 

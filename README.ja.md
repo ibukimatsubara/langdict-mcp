@@ -26,16 +26,48 @@ LangDict は、iPhone と Android で使う語学学習の単語帳アプリで�
 
 | ツール | できること |
 | --- | --- |
-| `list_decks` | デッキの一覧と、それぞれの言語の組み合わせを返します。無料プランでは、AI 連携で作ったデッキだけが出ます。読み取りだけです。 |
-| `get_quota` | AI 連携であと何枚カードを作れるかを返します（合計の上限、使った枚数、残りの枚数、1回の依頼で送れる枚数）。上限のないプランでは、上限がないことを返します。読み取りだけです。 |
-| `create_deck` | 1つの言語の組み合わせ（学ぶ元の言語から学ぶ言語）で新しいデッキを作り、カードを1〜200枚入れます。 |
-| `add_items` | `list_decks` で得た `deck_id` を使い、今あるデッキにカードを1〜200枚足します。 |
+| `list_decks` | デッキの一覧と、それぞれの言語の組み合わせを返します。 |
+| `get_quota` | AI 連携であと何枚カードを作れるかを返します。 |
+| `create_deck` | 1つの言語の組み合わせ（学ぶ元の言語から学ぶ言語）で新しいデッキを作り、カードを入れます。 |
+| `add_items` | 今あるデッキにカードを足します。 |
 
 カードには、表（元の言語）と裏（学ぶ言語）の文と、それぞれの発音が入ります。
-これらのツールでは、デッキやカードの削除・編集はできません。
-残りの枚数より多いカードを頼むと、1枚も保存されません。
+各ツールの入力・出力・副作用・エラー・上限は、[ツールの詳細](#ツールの詳細) にあります。
 
 ツールのほかに、プロンプトが2つあります。`create_deck_from_words` は単語や表現の一覧から新しいデッキを作り、`add_words_to_deck` は今あるデッキに足します。
+
+## ツールの詳細
+
+接続先: `https://langdict.api.mibuki.dev/mcp`（本番。Streamable HTTP で、JSON-RPC を POST で送ります）。
+認証: OAuth 2.1 の認可コードフローで、PKCE（S256）を使う公開クライアントです。scope は `decks` です。クライアントは Dynamic Client Registration（`/oauth/register`）で登録します。4つのツールすべてを1つの scope で扱い、読み取りだけの scope はまだありません。
+
+| ツール | 分類 | 入力 | 出力 | 副作用 |
+| --- | --- | --- | --- | --- |
+| `list_decks` | Read（読み取り） | なし | `{decks: [{deck_id, name, source_language, target_language}]}`。カードの文や枚数は含みません。LangDict の無料プランでは、AI 連携で作ったデッキだけを返します。 | デッキとカードは変えません。内部の記録（接続の最終利用日時と、Premium かどうかのキャッシュ。Premium ではデッキ一覧のキャッシュも）を更新します。有効な Premium の状態がキャッシュになければ RevenueCat に問い合わせます。RevenueCat に顧客の記録がなければ、このとき RevenueCat 側で作られます。 |
+| `get_quota` | Read（読み取り） | なし | 無料: `{plan: "free", unlimited: false, card_limit, used_cards, remaining_cards, max_cards_per_request: 40}`。Premium: `{plan: "premium", unlimited: true, max_cards_per_request: 200}`。 | デッキとカードは変えません。内部の記録（接続の最終利用日時と、Premium かどうかのキャッシュ）を更新します。有効な Premium の状態がキャッシュになければ RevenueCat に問い合わせます。RevenueCat に顧客の記録がなければ、このとき RevenueCat 側で作られます。 |
+| `create_deck` | Write（書き込み。Sensitive write ではない） | `name`（1〜100文字）、`source_language`、`target_language`、`cards`（1〜200枚。無料は40枚）、任意で `request_id` | `{deck_id, name, cards_added}`。無料では `remaining_cards` も返します。発音を作れなかったカードがあれば `cards_without_pronunciation` も返します。 | 利用者のアカウントに、カードを入れた新しいデッキを作ります。無料では枠を使います。空の発音を補うため、カードの文を Google の Gemini API に送ることがあります。 |
+| `add_items` | Write（書き込み。Sensitive write ではない） | `deck_id`（`list_decks` で得たもの）、`cards`（1〜200枚。無料は40枚）、任意で `request_id` | `{deck_id, cards_added}`。`remaining_cards` と `cards_without_pronunciation` は上と同じです。 | デッキにカードを足します。ほかは上と同じです。 |
+
+カードは `{front, back, front_pronunciation, back_pronunciation}` です。`front` と `back` は1〜500文字、発音は500文字までです。言語: en, ja, ko, zh, zh-TW, es, fr, de, it, pt, ru, ar, hi, th, vi, id, sv。
+
+Sensitive write に当たるツールはありません。支払い、メッセージの送信、内容の共有・公開、データの削除をするツールはないためです。これらのツールでは、デッキやカードの編集・削除はできません。
+
+書き込みの結果と再送: 書き込みは、すべてのカードを保存するか、1枚も保存しないかのどちらかです。返ってきた結果が、保存できたことの確認になります。書き込みのたびに、ほかと重ならない `request_id` を付けてください。タイムアウトしたら、同じ `request_id` で送り直します。最初の送信が保存されていれば、サーバーはもう一度保存せず、そのときの結果を返します。最初の送信に `request_id` がなかった場合は、自動で送り直さないでください。カードが2回保存されることがあります。別の書き込みには、新しい `request_id` を使ってください。同じ ID を使い回すと、サーバーは入力を比べずに前の結果を返します。新しいカードは、クラウド同期でアプリに届きます。無料でクラウド同期をつないでいない場合は、次にアプリを開いたときに届きます。
+
+エラー: ツールのエラーは `isError: true` で返り、テキストの中身に `{error, message}` が入ります。
+
+| `error` | 意味 | 対処 |
+| --- | --- | --- |
+| `invalid_input` | 入力がスキーマに合わない | 入力を直す |
+| `deck_not_found` | デッキがない、またはこのプランでは使えない | `list_decks` を呼び、一覧にあるデッキを選ぶ |
+| `free_card_limit_reached` | 無料の残りの枠より多いカードを頼んだ。何も保存していない（`remaining_cards` つき） | `remaining_cards` 以下で送るか、Premium にする |
+| `too_many_cards` | 無料で、1回に40枚より多いカードを頼んだ。何も保存していない | 40枚以下に分けて送る |
+| `sync_not_connected` | Premium の利用者がクラウド同期をつないでいない | アプリでクラウド同期をつないでから、もう一度送る |
+| `account_deleted` | アカウントを削除している途中。何も保存していない | なし |
+
+トークンがない・無効・期限切れのときは、HTTP 401 と `WWW-Authenticate: Bearer resource_metadata="..."` を返します。プロトコルの誤りは、JSON-RPC のエラー（-32700、-32601、-32602、-32603）で返します。
+
+上限: 無料プランでは、AI 連携で作ったカードを40枚まで持てます。友達を紹介すると1人につき40枚（5人まで）、アプリ内のアンケートに答えると40枚増えます。1回の依頼は40枚までです。クラウド同期をつないでいれば、アプリでそのカードを消すと枠が空きます。つないでいなければ、作ったカードはすべて数えます。Premium は合計の上限がなく、1回の依頼は200枚までです。利用者ごとの回数制限や1日の上限はありません。サーバーの処理能力には限りがあるため、混み合うと HTTP 429 で失敗することがあります。
 
 ## つなぎ方
 
