@@ -129,6 +129,8 @@ In that case, add the server by URL with this command, then sign in to LangDict 
 claude mcp add --transport http langdict --scope user https://langdict.api.mibuki.dev/mcp
 ```
 
+> Tested with Claude Code 2.1.329: after adding LangDict by URL and signing in, reading with `list_decks` and `get_quota` worked. Using LangDict through the Connectors directory, saving cards, and reviewing them in the app haven't been tested in Claude Code.
+
 ### ChatGPT
 
 The free plan works too. Use ChatGPT on a computer (the web version or the desktop app). The ChatGPT mobile app can't add it; on a phone, open chatgpt.com in your browser and switch to the desktop site.

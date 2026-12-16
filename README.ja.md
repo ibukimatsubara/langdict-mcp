@@ -130,6 +130,8 @@ Claude Code を API キーで使っているとき、Amazon Bedrock などのク
 claude mcp add --transport http langdict --scope user https://langdict.api.mibuki.dev/mcp
 ```
 
+> Claude Code 2.1.329 で、URL を指定して追加し LangDict にログインしたあと、`list_decks` と `get_quota` で読み取れることを確かめました。コネクタ一覧からつないで使う方法、カードの保存、アプリでの復習は、Claude Code では確かめていません。
+
 ### ChatGPT
 
 無料プランでも連携できます。PC の ChatGPT（Web 版かデスクトップアプリ）を使います。スマホの ChatGPT アプリからは追加できません。スマホでは、ブラウザで chatgpt.com を開き、「PC版サイトを表示」に切り替えます。
