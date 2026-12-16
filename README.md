@@ -81,6 +81,27 @@ If you sign in with a different account, the cards won't show up in your app.
 
 ### Claude
 
+Start from Claude's Connectors directory. If LangDict doesn't appear there, [add it by URL](#add-langdict-by-url) instead.
+
+1. Open the Connectors directory on claude.ai ([claude.ai/customize/connectors](https://claude.ai/customize/connectors)) or in Claude Desktop. In Claude Desktop, choose "Customize" in the sidebar, then "Connectors". If the sidebar shows "Plugins" instead, choose that.
+2. Choose "Discover" if you see it, and search for `LangDict`.
+3. If LangDict appears, open it and choose "Connect to Claude" or "Add", whichever the page shows.
+4. When the LangDict sign-in page appears, sign in with the same Google or Apple account you use in the LangDict app, then choose "Allow".
+5. In a chat, open "+" in the message box and check that LangDict is turned on under "Connectors". Then send a request such as:
+
+   ```text
+   Save "Where is the station?" and "How much is this?" to LangDict as English–Spanish flashcards.
+   ```
+
+   If Claude asks before using a LangDict tool, choose "Allow once" or "Always allow".
+6. Open the LangDict app and review the new cards. On the free plan without cloud sync, they arrive the next time you open the app.
+
+A connector you connect on claude.ai or Claude Desktop is also available in the Claude mobile app.
+On Team and Enterprise plans, an organization Owner adds the connector first, and then each member connects their own account.
+
+#### Add LangDict by URL
+
+If LangDict doesn't appear in the Connectors directory, add it as a custom connector with the URL `https://langdict.api.mibuki.dev/mcp`.
 The free plan can add one custom connector. These steps use the Claude mobile app.
 
 1. Open Claude settings and tap "Connectors".
@@ -89,7 +110,21 @@ The free plan can add one custom connector. These steps use the Claude mobile ap
 4. Leave the authentication settings as detected ("Sign in now" and "Register automatically"), scroll down and tap "Add".
 5. Sign in to LangDict and tap "Allow".
 
+Then try it with steps 5 and 6 above.
+
 Guide with screenshots: [Connect Claude](https://mibuki.dev/langdict/docs/claude)
+
+#### Claude Code
+
+Claude Code loads the connectors on your Claude account when you sign in to Claude Code with that same Claude account.
+Connect LangDict in Claude first, then run `/mcp` in Claude Code and check that LangDict is listed and connected.
+
+Claude Code doesn't load these connectors when it uses an API key or a cloud provider such as Amazon Bedrock. Run `/status` to see which sign-in is active.
+In that case, add the server by URL with this command, then sign in to LangDict from `/mcp`:
+
+```sh
+claude mcp add --transport http langdict https://langdict.api.mibuki.dev/mcp
+```
 
 ### ChatGPT
 

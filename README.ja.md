@@ -81,6 +81,28 @@ LangDict のログイン画面が出たら、LangDict アプリと同じアカ�
 
 ### Claude
 
+まず、Claude のコネクタ一覧（Connectors directory）からつなぎます。一覧に LangDict が出ないときは、[URL で追加](#url-で追加する)します。
+画面の名前は、英語表示のものです。
+
+1. claude.ai（[claude.ai/customize/connectors](https://claude.ai/customize/connectors)）か Claude Desktop で、コネクタ一覧を開く。Claude Desktop では、サイドバーの「Customize」→「Connectors」を選ぶ。サイドバーに「Plugins」と出ていれば、そちらを選ぶ。
+2. 「Discover」があれば選び、`LangDict` で検索する。
+3. LangDict が出たら開き、「Connect to Claude」か「Add」のうち、画面に出ている方を押す。
+4. LangDict のログイン画面が出たら、LangDict アプリと同じ Google か Apple のアカウントでログインし、「許可する」を押す。
+5. チャットの入力欄の「+」を開き、「Connectors」で LangDict がオンになっているか確かめる。そのうえで、たとえば次のように送る。
+
+   ```text
+   「駅はどこですか？」と「これはいくらですか？」を、日本語→英語のカードにして LangDict に保存して
+   ```
+
+   LangDict のツールを使う前に Claude が確認してきたら、「Allow once」か「Always allow」を選ぶ。
+6. LangDict アプリを開き、増えたカードで復習する。無料プランでクラウド同期をつないでいない場合は、次にアプリを開いたときに届く。
+
+claude.ai か Claude Desktop でつないだコネクタは、スマホの Claude アプリでも使えます。
+Team と Enterprise のプランでは、先に組織の Owner がコネクタを追加し、そのあとメンバーが各自のアカウントでつなぎます。
+
+#### URL で追加する
+
+コネクタ一覧に LangDict が出ないときは、URL `https://langdict.api.mibuki.dev/mcp` を入れて、カスタムコネクタとして追加します。
 無料プランでも、カスタムコネクタを1つ追加できます。スマホの Claude アプリ（英語表示）での手順です。
 
 1. Claude の設定を開き、「Connectors」を押す。
@@ -89,7 +111,21 @@ LangDict のログイン画面が出たら、LangDict アプリと同じアカ�
 4. 認証の設定（「Sign in now」と「Register automatically」）は自動で選ばれているので、そのまま画面の下までスクロールし、「Add」を押す。
 5. LangDict にログインし、「許可する」を押す。
 
+追加できたら、上の手順5と6で試します。
+
 画像つきの手順: [Claude と連携](https://mibuki.dev/ja/langdict/docs/claude)
+
+#### Claude Code
+
+Claude Code に Claude と同じ Claude アカウントでログインしていれば、Claude でつないだコネクタが Claude Code にも読み込まれます。
+先に Claude で LangDict をつなぎ、Claude Code で `/mcp` を実行して、LangDict が一覧にあり、接続できているか確かめます。
+
+Claude Code を API キーや Amazon Bedrock などのクラウド事業者経由で使っているときは、Claude のコネクタは読み込まれません。どのログインが有効かは `/status` で確かめられます。
+その場合は、次のコマンドで URL を指定して追加し、`/mcp` から LangDict にログインします。
+
+```sh
+claude mcp add --transport http langdict https://langdict.api.mibuki.dev/mcp
+```
 
 ### ChatGPT
 
